@@ -883,6 +883,46 @@ public class EmailService
     }
 
     /**
+     * Sends an email to each attendee registered for an event
+     * notifying them that the event has been deleted by
+     * the event host (and thus they will no longer be able
+     * to use their ticket for the event).
+     * @param attendeeEmails the email addresses of the event's attendees
+     * @param eventHostName the event host's name
+     * @param eventName the event's name
+     */
+    public void sendEventDeletedByEventHostEmail
+    (
+        List<String> attendeeEmails,
+        String eventHostName,
+        String eventName
+    )
+    {
+        requireAllowedRecipients(attendeeEmails);
+
+        try
+        {
+            // Prepare the Thymeleaf context with template variables.
+            Map<String, Object> variables = new HashMap<>();
+            variables.put("eventName", eventName);
+            variables.put("eventHostName", eventHostName);
+
+            sendHtmlEmail
+            (
+                attendeeEmails,
+                AppConstants.Email.Subjects.EVENT_DELETED_BY_EVENT_HOST_EMAIL.formatted(eventName),
+                AppConstants.Email.Templates.EVENT_DELETED_BY_EVENT_HOST_EMAIL,
+                variables
+            );
+        }
+        catch (MailException | MessagingException | IOException e)
+        {
+            throw new EmailSendFailedException
+            ("Event deleted email could not be sent. Please try again later.");
+        }
+    }
+
+    /**
      * Renders a Thymeleaf email template and sends the rendered
      * HTML email to every recipient in the given list.
      *
