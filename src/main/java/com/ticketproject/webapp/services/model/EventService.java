@@ -369,7 +369,8 @@ public class EventService
 
         eventRepository.delete(foundEvent);
 
-        emailService.sendEventDeletedByEventHostEmail(activeAttendeeEmails, eventHostFullName, eventName);
+        if (activeAttendeeEmails.size() > 0)
+            emailService.sendEventDeletedByEventHostEmail(activeAttendeeEmails, eventHostFullName, eventName);
 
         return new SingleMessageResponse("Event deleted.");
     }
