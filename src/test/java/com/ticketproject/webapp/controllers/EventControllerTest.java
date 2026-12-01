@@ -1,22 +1,28 @@
 package com.ticketproject.webapp.controllers;
 
 import com.ticketproject.webapp.constants.ApiPaths;
+import com.ticketproject.webapp.model.entities.Attendee;
 import com.ticketproject.webapp.model.entities.Event;
 import com.ticketproject.webapp.model.entities.EventAddress;
 import com.ticketproject.webapp.model.entities.EventHost;
 import com.ticketproject.webapp.model.entities.EventSigningKey;
+import com.ticketproject.webapp.model.entities.Ticket;
 import com.ticketproject.webapp.model.enums.EventStatus;
 import com.ticketproject.webapp.model.enums.EventType;
 import com.ticketproject.webapp.model.enums.RegistrationStatus;
+import com.ticketproject.webapp.model.repositories.AttendeeRepository;
 import com.ticketproject.webapp.model.repositories.EventHostRepository;
 import com.ticketproject.webapp.model.repositories.EventRepository;
+import com.ticketproject.webapp.model.repositories.TicketRepository;
 import com.ticketproject.webapp.services.database.CryptoService;
 import com.ticketproject.webapp.services.email.EmailService;
+import com.ticketproject.webapp.services.model.TicketService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,13 +35,16 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -63,6 +72,15 @@ class EventControllerTest
     @Autowired
     private EventRepository eventRepository;
 
+    @Autowired
+    private AttendeeRepository attendeeRepository;
+
+    @Autowired
+    private TicketRepository ticketRepository;
+
+    @Autowired
+    private TicketService ticketService;
+
     @MockitoBean
     private EmailService emailService;
 
@@ -79,7 +97,10 @@ class EventControllerTest
     @BeforeEach
     void setUp()
     {
+        // Tickets reference attendees and events, so they must be removed first.
+        ticketRepository.deleteAll();
         eventRepository.deleteAll();
+        attendeeRepository.deleteAll();
         eventHostRepository.deleteAll();
     }
 
@@ -140,6 +161,37 @@ class EventControllerTest
         event.setEventAddress(address);
 
         return eventRepository.save(event);
+    }
+
+    /**
+     * Creates and persists an Attendee with the given email address.
+     *
+     * @param email the attendee's email address
+     * @return the persisted Attendee entity
+     */
+    private Attendee createAttendee(String email)
+    {
+        Attendee attendee = new Attendee.Builder()
+            .firstName("Jon")
+            .lastName("Smith")
+            .email(email)
+            .build();
+
+        return attendeeRepository.save(attendee);
+    }
+
+    /**
+     * Creates and persists a Ticket for the given event and attendee.
+     *
+     * @param event the event the ticket belongs to
+     * @param attendee the attendee the ticket belongs to
+     * @return the persisted Ticket entity
+     */
+    private Ticket createTicket(Event event, Attendee attendee)
+    {
+        Ticket ticket = ticketService.createSignedTicket(event);
+        ticket.setAttendee(attendee);
+        return ticketRepository.save(ticket);
     }
 
     /**
