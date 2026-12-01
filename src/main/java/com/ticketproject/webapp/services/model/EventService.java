@@ -363,8 +363,6 @@ public class EventService
             throw new InvalidCredentialsException("Only the event host who created the event can delete it.");
         }
 
-        // TODO: Send an email to every attendee who is still registered for the event
-        // notifying them that the event has been deleted by the event host.
         List<String> activeAttendeeEmails = getActiveAttendeeEmails(foundEvent.getId());
         String eventName = foundEvent.getName();
         String eventHostFullName = getEventHostFullName(foundEvent);
@@ -983,6 +981,8 @@ public class EventService
     private String getEventHostFullName(Event event)
     {
         EventHost eventHost = event.getEventHost();
-        return eventHost.getFirstName() + " " + eventHost.getLastName();
+        return eventHost.getFirstName()
+            + (eventHost.getMiddleName() != null ? " %s ".formatted(eventHost.getMiddleName()) : " ")
+            + eventHost.getLastName();
     }
 }

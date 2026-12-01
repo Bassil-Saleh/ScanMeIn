@@ -451,8 +451,6 @@ public class TicketService
             .toList();
         ticketRepository.deleteAllById(foundTicketIds);
 
-        // TODO: Send an email to each person notifying them
-        // that their ticket for the event was deleted.
         for (Ticket aTicket : foundTickets)
         {
             emailService.sendEventTicketDeletedEmail
