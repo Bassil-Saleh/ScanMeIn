@@ -1002,6 +1002,77 @@ class TicketControllerTest
             );
         }
 
+        @Test
+        @DisplayName("Deleting a public event ticket forwards the public event type to the email")
+        void publicEventTicketDeletionPassesPublicEventTypeToEmail() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PUBLIC);
+            Attendee attendee = createAttendee("jon@example.com");
+            createTicket(event, attendee);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            String requestBody = buildDeleteTicketsRequestBody
+            (
+                event.getPublicId(),
+                List.of("jon@example.com")
+            );
+
+            mockMvc.perform(delete(DELETE_BASE_PATH)
+                    .header("Authorization", "Bearer " + jwt)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Deleted 1 ticket."));
+
+            verify(emailService).sendEventTicketDeletedEmail
+            (
+                eq("jon@example.com"),
+                eq("Test Event"),
+                eq("Ticket Tester"),
+                eq(EventType.PUBLIC)
+            );
+        }
+
+        @Test
+        @DisplayName("Ticket deletion only emails attendees whose tickets are still active")
+        void deletionSendsEmailOnlyToAttendeesWithActiveTickets() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PRIVATE);
+            Attendee activeAttendee = createAttendee("jon@example.com");
+            Attendee removedAttendee = createAttendee("jane@example.com");
+            createTicket(event, activeAttendee);
+            Ticket softDeletedTicket = createTicket(event, removedAttendee);
+            softDeletedTicket.setDeletedAt(LocalDateTime.now());
+            ticketRepository.save(softDeletedTicket);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            String requestBody = buildDeleteTicketsRequestBody
+            (
+                event.getPublicId(),
+                List.of("jon@example.com", "jane@example.com")
+            );
+
+            mockMvc.perform(delete(DELETE_BASE_PATH)
+                    .header("Authorization", "Bearer " + jwt)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Deleted 1 ticket."));
+
+            // Verify that only the attendee whose ticket is still active was notified.
+            ArgumentCaptor<String> emailCaptor = ArgumentCaptor.forClass(String.class);
+            verify(emailService, times(1)).sendEventTicketDeletedEmail
+            (
+                emailCaptor.capture(),
+                eq("Test Event"),
+                eq("Ticket Tester"),
+                eq(EventType.PRIVATE)
+            );
+            assertThat(emailCaptor.getAllValues()).containsExactly("jon@example.com");
+        }
+
     }
 
     @Nested

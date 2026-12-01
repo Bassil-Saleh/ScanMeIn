@@ -719,6 +719,42 @@ class EventControllerTest
             assertThat(recipients.getValue()).containsExactly("jon@example.com");
         }
 
+        @Test
+        @DisplayName("Deleting an event with no attendees sends no email")
+        void deletionOfEventWithNoAttendeesSendsNoEmail() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PUBLIC);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            mockMvc.perform(delete(BASE_PATH + "/" + event.getPublicId())
+                    .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Event deleted."));
+
+            verifyNoInteractions(emailService);
+        }
+
+        @Test
+        @DisplayName("Deleting an event whose tickets are all soft-deleted sends no email")
+        void deletionOfEventWithOnlySoftDeletedTicketsSendsNoEmail() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PUBLIC);
+            Attendee attendee = createAttendee("jon@example.com");
+            Ticket softDeletedTicket = createTicket(event, attendee);
+            softDeletedTicket.setDeletedAt(LocalDateTime.now());
+            ticketRepository.save(softDeletedTicket);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            mockMvc.perform(delete(BASE_PATH + "/" + event.getPublicId())
+                    .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Event deleted."));
+
+            verifyNoInteractions(emailService);
+        }
+
     }
 
     @Nested
