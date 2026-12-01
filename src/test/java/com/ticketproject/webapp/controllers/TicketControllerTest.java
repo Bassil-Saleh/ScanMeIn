@@ -920,6 +920,88 @@ class TicketControllerTest
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
         }
+        @Test
+        @DisplayName("Successful deletion of a single ticket sends an email to the attendee")
+        void successfulSingleTicketDeletionSendsEmailWithCorrectDetails() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PRIVATE);
+            Attendee attendee = createAttendee("jon@example.com");
+            createTicket(event, attendee);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            String requestBody = buildDeleteTicketsRequestBody
+            (
+                event.getPublicId(),
+                List.of("jon@example.com")
+            );
+
+            mockMvc.perform(delete(DELETE_BASE_PATH)
+                    .header("Authorization", "Bearer " + jwt)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Deleted 1 ticket."));
+
+            // Verify that the ticket deleted email was sent with the correct details.
+            verify(emailService).sendEventTicketDeletedEmail
+            (
+                eq("jon@example.com"),
+                eq("Test Event"),
+                eq("Ticket Tester"),
+                eq(EventType.PRIVATE)
+            );
+        }
+
+        @Test
+        @DisplayName("Successful deletion of multiple tickets sends an email to each attendee")
+        void successfulMultipleTicketDeletionSendsEmailToEachAttendee() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PRIVATE);
+            Attendee attendee1 = createAttendee("jon@example.com");
+            Attendee attendee2 = createAttendee("jane@example.com");
+            createTicket(event, attendee1);
+            createTicket(event, attendee2);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            String requestBody = buildDeleteTicketsRequestBody
+            (
+                event.getPublicId(),
+                List.of("jon@example.com", "jane@example.com")
+            );
+
+            mockMvc.perform(delete(DELETE_BASE_PATH)
+                    .header("Authorization", "Bearer " + jwt)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Deleted 2 tickets."));
+
+            // Verify that each attendee was notified exactly once.
+            verify(emailService).sendEventTicketDeletedEmail
+            (
+                eq("jon@example.com"),
+                eq("Test Event"),
+                eq("Ticket Tester"),
+                eq(EventType.PRIVATE)
+            );
+            verify(emailService).sendEventTicketDeletedEmail
+            (
+                eq("jane@example.com"),
+                eq("Test Event"),
+                eq("Ticket Tester"),
+                eq(EventType.PRIVATE)
+            );
+            verify(emailService, times(2)).sendEventTicketDeletedEmail
+            (
+                anyString(),
+                eq("Test Event"),
+                eq("Ticket Tester"),
+                eq(EventType.PRIVATE)
+            );
+        }
+
     }
 
     @Nested

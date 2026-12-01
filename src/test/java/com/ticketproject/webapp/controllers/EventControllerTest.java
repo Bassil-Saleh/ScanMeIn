@@ -660,6 +660,65 @@ class EventControllerTest
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
         }
+        @Test
+        @DisplayName("Successful event deletion sends an email to all active attendees")
+        void deletionSendsEventDeletedEmailToAllActiveAttendees() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PUBLIC);
+            Attendee attendee1 = createAttendee("jon@example.com");
+            Attendee attendee2 = createAttendee("jane@example.com");
+            createTicket(event, attendee1);
+            createTicket(event, attendee2);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            mockMvc.perform(delete(BASE_PATH + "/" + event.getPublicId())
+                    .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Event deleted."));
+
+            // Verify that the event deleted email was sent to every active attendee.
+            ArgumentCaptor<List<String>> recipients = ArgumentCaptor.captor();
+            verify(emailService).sendEventDeletedByEventHostEmail
+            (
+                recipients.capture(),
+                eq("Event Tester"),
+                eq("Test Event")
+            );
+            assertThat(recipients.getValue())
+                .containsExactlyInAnyOrder("jon@example.com", "jane@example.com");
+        }
+
+        @Test
+        @DisplayName("Event deletion only notifies attendees with active tickets")
+        void deletionSendsEmailOnlyToAttendeesWithActiveTickets() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PUBLIC);
+            Attendee activeAttendee = createAttendee("jon@example.com");
+            Attendee removedAttendee = createAttendee("jane@example.com");
+            createTicket(event, activeAttendee);
+            Ticket softDeletedTicket = createTicket(event, removedAttendee);
+            softDeletedTicket.setDeletedAt(LocalDateTime.now());
+            ticketRepository.save(softDeletedTicket);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            mockMvc.perform(delete(BASE_PATH + "/" + event.getPublicId())
+                    .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Event deleted."));
+
+            // Verify that only the attendee whose ticket is still active was notified.
+            ArgumentCaptor<List<String>> recipients = ArgumentCaptor.captor();
+            verify(emailService).sendEventDeletedByEventHostEmail
+            (
+                recipients.capture(),
+                eq("Event Tester"),
+                eq("Test Event")
+            );
+            assertThat(recipients.getValue()).containsExactly("jon@example.com");
+        }
+
     }
 
     @Nested
