@@ -365,8 +365,13 @@ public class EventService
 
         // TODO: Send an email to every attendee who is still registered for the event
         // notifying them that the event has been deleted by the event host.
+        List<String> activeAttendeeEmails = getActiveAttendeeEmails(foundEvent.getId());
+        String eventName = foundEvent.getName();
+        String eventHostFullName = getEventHostFullName(foundEvent);
 
         eventRepository.delete(foundEvent);
+
+        emailService.sendEventDeletedByEventHostEmail(activeAttendeeEmails, eventHostFullName, eventName);
 
         return new SingleMessageResponse("Event deleted.");
     }
