@@ -1125,6 +1125,54 @@ class TicketControllerTest
             verifyNoInteractions(emailService);
         }
 
+        @Test
+        @DisplayName("Ticket deletion with invalid JWT sends no email")
+        void deletionWithInvalidJwtSendsNoEmail() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PRIVATE);
+            Attendee attendee = createAttendee("jon@example.com");
+            createTicket(event, attendee);
+
+            String requestBody = buildDeleteTicketsRequestBody
+            (
+                event.getPublicId(),
+                List.of("jon@example.com")
+            );
+
+            mockMvc.perform(delete(DELETE_BASE_PATH)
+                    .header("Authorization", "Bearer invalid.jwt.token")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+            verifyNoInteractions(emailService);
+        }
+
+        @Test
+        @DisplayName("Deleting tickets for a non-existent event sends no email")
+        void deletionForNonExistentEventSendsNoEmail() throws Exception
+        {
+            createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            String requestBody = buildDeleteTicketsRequestBody
+            (
+                UUID.randomUUID().toString(),
+                List.of("jon@example.com")
+            );
+
+            mockMvc.perform(delete(DELETE_BASE_PATH)
+                    .header("Authorization", "Bearer " + jwt)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(requestBody))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+            verifyNoInteractions(emailService);
+        }
+
     }
 
     @Nested

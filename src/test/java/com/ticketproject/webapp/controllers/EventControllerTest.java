@@ -791,6 +791,36 @@ class EventControllerTest
             verifyNoInteractions(emailService);
         }
 
+        @Test
+        @DisplayName("Deleting a non-existent event sends no email")
+        void deletionOfNonExistentEventSendsNoEmail() throws Exception
+        {
+            createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            mockMvc.perform(delete(BASE_PATH + "/non-existent-public-id")
+                    .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+
+            verifyNoInteractions(emailService);
+        }
+
+        @Test
+        @DisplayName("Deleting an event with a public id longer than 36 characters sends no email")
+        void deletionWithTooLongPublicIdSendsNoEmail() throws Exception
+        {
+            createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            String jwt = loginAndGetJwt(TEST_EMAIL, TEST_PASSWORD);
+
+            mockMvc.perform(delete(BASE_PATH + "/" + "a".repeat(37))
+                    .header("Authorization", "Bearer " + jwt))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+
+            verifyNoInteractions(emailService);
+        }
+
     }
 
     @Nested
