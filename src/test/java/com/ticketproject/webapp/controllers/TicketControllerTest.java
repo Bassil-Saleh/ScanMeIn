@@ -920,6 +920,7 @@ class TicketControllerTest
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
         }
+
         @Test
         @DisplayName("Successful deletion of a single ticket sends an email to the attendee")
         void successfulSingleTicketDeletionSendsEmailWithCorrectDetails() throws Exception

@@ -660,6 +660,7 @@ class EventControllerTest
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
         }
+
         @Test
         @DisplayName("Successful event deletion sends an email to all active attendees")
         void deletionSendsEventDeletedEmailToAllActiveAttendees() throws Exception
