@@ -363,6 +363,9 @@ public class EventService
             throw new InvalidCredentialsException("Only the event host who created the event can delete it.");
         }
 
+        // TODO: Send an email to every attendee who is still registered for the event
+        // notifying them that the event has been deleted by the event host.
+
         eventRepository.delete(foundEvent);
 
         return new SingleMessageResponse("Event deleted.");

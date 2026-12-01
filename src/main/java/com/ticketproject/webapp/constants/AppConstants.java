@@ -1115,6 +1115,7 @@ public final class AppConstants
             public static final String EVENT_REGISTRATION_UNBLOCKED_EMAIL = "%s - Registration Unblocked";
             public static final String EVENT_REGISTRATION_DELETED_EMAIL = "%s - Registration Deleted";
             public static final String EVENT_INVITATION_DELETED_EMAIL = "%s - Invitation Deleted";
+            public static final String EVENT_DELETED_BY_EVENT_HOST_EMAIL = "%s - Event Deleted";
         }
 
         public static final class Templates
@@ -1146,6 +1147,7 @@ public final class AppConstants
             public static final String EVENT_REGISTRATION_UNBLOCKED_EMAIL = "email/event-registration-unblocked-email";
             public static final String EVENT_REGISTRATION_DELETED_EMAIL = "email/registration-deleted-by-event-host";
             public static final String EVENT_INVITATION_DELETED_EMAIL = "email/invitation-deleted-by-event-host";
+            public static final String EVENT_DELETED_BY_EVENT_HOST_EMAIL = "email/event-deleted-by-event-host";
         }
     }
 
