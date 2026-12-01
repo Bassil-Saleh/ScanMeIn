@@ -755,6 +755,42 @@ class EventControllerTest
             verifyNoInteractions(emailService);
         }
 
+        @Test
+        @DisplayName("Deleting another host's event sends no email")
+        void deletionByAnotherEventHostSendsNoEmail() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PUBLIC);
+            Attendee attendee = createAttendee("jon@example.com");
+            createTicket(event, attendee);
+
+            createVerifiedEventHost("other@example.com", TEST_PASSWORD);
+            String otherJwt = loginAndGetJwt("other@example.com", TEST_PASSWORD);
+
+            mockMvc.perform(delete(BASE_PATH + "/" + event.getPublicId())
+                    .header("Authorization", "Bearer " + otherJwt))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+            verifyNoInteractions(emailService);
+        }
+
+        @Test
+        @DisplayName("Deleting an event without a JWT sends no email")
+        void deletionWithoutJwtSendsNoEmail() throws Exception
+        {
+            EventHost host = createVerifiedEventHost(TEST_EMAIL, TEST_PASSWORD);
+            Event event = createEvent(host, EventType.PUBLIC);
+            Attendee attendee = createAttendee("jon@example.com");
+            createTicket(event, attendee);
+
+            mockMvc.perform(delete(BASE_PATH + "/" + event.getPublicId()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
+
+            verifyNoInteractions(emailService);
+        }
+
     }
 
     @Nested
